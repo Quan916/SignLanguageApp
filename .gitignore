@@ -1,0 +1,16 @@
+# Bảo mật khóa và cấu hình nhạy cảm
+backend/firebase-service-account.json
+backend/.env
+*service-account*.json
+
+# Python & môi trường ảo
+backend/venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Firebase CLI cache
+.firebase/
+firebase-debug.log
+firestore-debug.log

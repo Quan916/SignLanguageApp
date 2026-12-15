@@ -1,0 +1,7 @@
+flask>=3.0
+opencv-python>=4.9
+numpy
+tensorflow>=2.16
+keras>=3.0
+google-cloud-firestore>=2.16
+python-dotenv>=1.0

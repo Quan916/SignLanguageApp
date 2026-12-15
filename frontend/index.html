@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nhận diện ngôn ngữ ký hiệu</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="page-head">
+      <div>
+        <h1>Nhận diện ngôn ngữ ký hiệu</h1>
+        <p class="sub">Tải lên ảnh một bàn tay đang làm ký hiệu, mô hình CNN sẽ đoán chữ cái tương ứng.</p>
+      </div>
+      <button id="status" class="status" data-state="checking" type="button" title="Bấm để kiểm tra lại kết nối">
+        <span class="dot"></span><span id="status-text">Đang kết nối máy chủ...</span>
+      </button>
+    </header>
+
+    <section class="grid">
+
+      <div class="card">
+
+        <div class="tabs" role="tablist">
+          <button id="tab-upload" class="tab-btn active" type="button" role="tab" aria-selected="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Tải ảnh lên
+          </button>
+          <button id="tab-webcam" class="tab-btn" type="button" role="tab" aria-selected="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+            Webcam trực tiếp
+          </button>
+        </div>
+
+        <div id="panel-upload" class="tab-panel">
+          <label id="dropzone" class="dropzone" tabindex="0">
+            <input id="file" type="file" accept="image/*" hidden>
+            <img id="preview" alt="Ảnh đã chọn" hidden>
+            <div id="dz-text">
+              <strong>Kéo thả ảnh vào đây</strong>
+              <span>hoặc bấm để chọn file, hoặc dán ảnh (Ctrl+V)</span>
+              <small>JPG, PNG, WEBP, BMP · tối đa <span id="max-mb">5</span> MB</small>
+            </div>
+          </label>
+          <button id="btn" class="btn" type="button" disabled>Dự đoán</button>
+          <ul class="tips">
+            <li>Ảnh nên chụp <b>một bàn tay</b>, bàn tay chiếm gần hết khung hình, nền đơn giản.</li>
+            <li>Ảnh không vuông sẽ được <b>cắt vuông ở giữa</b> trước khi đưa vào mô hình.</li>
+            <li>Chỉ nhận diện các chữ cái tĩnh: <b id="labels-list">A–Y (không có J và Z)</b>.</li>
+          </ul>
+        </div>
+
+        <div id="panel-webcam" class="tab-panel" hidden>
+          <div class="webcam-viewport">
+            <video id="webcam-video" autoplay playsinline muted></video>
+
+            <div id="roi-overlay" class="roi-overlay">
+              <div id="roi-box" class="roi-box">
+                <span class="corner tl"></span>
+                <span class="corner tr"></span>
+                <span class="corner bl"></span>
+                <span class="corner br"></span>
+                <div class="roi-badge">ĐƯA TAY VÀO KHUNG</div>
+              </div>
+            </div>
+
+            <div id="webcam-placeholder" class="webcam-placeholder">
+              <div class="cam-icon">📷</div>
+              <strong>Webcam đang tắt</strong>
+              <span>Bấm nút <b>Bật Webcam</b> bên dưới để bắt đầu</span>
+            </div>
+          </div>
+
+          <div class="webcam-toolbar">
+            <button id="btn-toggle-cam" class="btn btn-cam" type="button">Bật Webcam</button>
+            <button id="btn-capture-cam" class="btn btn-secondary" type="button" disabled>Chụp & Nhận diện</button>
+          </div>
+
+          <div id="cam-device-wrap" class="camera-device-wrap" hidden>
+            <label for="camera-select">Camera:</label>
+            <select id="camera-select" class="camera-select"></select>
+          </div>
+
+          <div class="webcam-options">
+            <label class="switch-item" title="Tự động chụp và gửi dự đoán liên tục theo thời gian thực">
+              <input id="chk-auto-predict" type="checkbox" checked>
+              <span>Nhận diện liên tục (Real-time)</span>
+            </label>
+            <label class="switch-item" for="hand-select" title="Chọn bàn tay bạn đang đưa vào khung hình để model nhận diện đúng chiều">
+              <span>Bàn tay:</span>
+              <select id="hand-select" class="camera-select">
+                <option value="right" selected>Tay phải</option>
+                <option value="left">Tay trái</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="cam-status" class="cam-status" hidden></div>
+
+          <ul class="tips">
+            <li><b>Kỹ thuật Khung ROI cố định:</b> Đặt bàn tay vào trong <b>ô vuông cố định</b>.</li>
+            <li>Xử lý trực tiếp từ vùng ROI giúp nhận diện siêu nhanh và không tốn CPU.</li>
+            <li>Giữ tay ổn định trong khung hình để mô hình dự đoán chính xác nhất.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" aria-live="polite">
+        <div id="empty" class="empty">Kết quả sẽ hiện ở đây.</div>
+
+        <div id="out" hidden>
+          <div class="top">
+            <div class="letter" id="letter">?</div>
+            <div>
+              <div class="conf"><span id="conf">0</span>% tin cậy</div>
+              <div id="warn" class="warn" hidden>Độ tin cậy thấp, kết quả có thể sai. Hãy thử ảnh rõ hơn, cắt sát bàn tay.</div>
+            </div>
+          </div>
+
+          <h3>Top 3 dự đoán</h3>
+          <div id="bars"></div>
+
+          <h3>Mô hình nhìn thấy (28×28, xám)</h3>
+          <img id="seen" class="seen" alt="Ảnh đầu vào của mô hình">
+        </div>
+
+        <div id="err" class="error" hidden role="alert"></div>
+      </div>
+    </section>
+
+    <section class="card db-panel">
+      <div class="db-head">
+        <div>
+          <h2>Lịch sử nhận diện & Dữ liệu Cloud Firestore</h2>
+          <p id="db-summary" class="sub">Đang kiểm tra kết nối Cloud Firestore...</p>
+        </div>
+        <div class="db-actions">
+          <select id="filter-letter" class="filter-select" aria-label="Lọc theo chữ cái">
+            <option value="">Tất cả chữ cái</option>
+          </select>
+          <select id="filter-source" class="filter-select" aria-label="Lọc theo nguồn">
+            <option value="">Tất cả nguồn</option>
+            <option value="upload">Ảnh tải lên</option>
+            <option value="webcam_capture">Webcam (chụp)</option>
+            <option value="webcam_live">Webcam (liên tục)</option>
+          </select>
+          <button id="btn-refresh-db" class="btn-chip" type="button">Làm mới</button>
+          <button id="btn-clear-history" class="btn-chip danger" type="button">Xóa lịch sử</button>
+        </div>
+      </div>
+      <div id="history-list" class="history-list">
+        <div class="history-empty">Chưa có lịch sử dự đoán nào.</div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
